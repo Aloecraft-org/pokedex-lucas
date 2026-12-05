@@ -165,6 +165,7 @@ main{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:16
 /* photo + toggle + tabs */
 .tb.photo,.chip.photo{background:var(--go);color:#fff;box-shadow:0 4px 0 #1f8f52}
 .chip.photo.on{background:#1f8f52;color:#fff}
+.tb.guides{padding:0 12px;color:var(--soft)}.tb.guides.on{background:#2f63c9;color:#fff;box-shadow:0 4px 0 #1f4796}.tb.guides[hidden]{display:none}
 .seg{display:flex;background:var(--panel2);border-radius:16px;padding:4px;box-shadow:0 4px 0 var(--line);height:50px}
 .seg button{padding:0 12px;border-radius:12px;font-weight:600;font-size:15px;color:var(--soft);transition:background .15s}
 .seg button.on{background:#1c1c1c;color:#fff}
@@ -310,6 +311,7 @@ main{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:16
       <div class="tools">
         <button class="tb photo" id="addphoto"><svg class="i"><use href="#i-cam"/></svg><span>Add photo</span></button>
         <button class="tb" id="addtxt"><svg class="i"><use href="#i-text"/></svg><span>Add word</span></button>
+        <button class="tb guides on" id="guides" aria-pressed="true" aria-label="Show layout spots" title="Show layout spots"><svg class="i"><use href="#i-grid"/></svg></button>
         <div class="seg" id="mono" role="group" aria-label="How it looks"><button class="on" data-m="1">Printer</button><button data-m="0">Color</button></div>
       </div>
       <div class="sizepill pill2" id="pill"></div>
@@ -489,7 +491,7 @@ function layout(){
 const ro=new ResizeObserver(layout);ro.observe(stage);
 function render(){
  const z=size();stage.style.setProperty('--pf',MODES[PS.mode].f);label.innerHTML=labelHTML(S,sel,true);label.classList.toggle('mono',mono);
- $('#hint').classList.toggle('off',S.items.length>0);
+ $('#hint').classList.toggle('off',S.items.length>0);{const g=$('#guides'),on=!!label.querySelector('.slot');g.hidden=!tpl().s.length;g.classList.toggle('on',on);g.setAttribute('aria-pressed',on);g.title=g.ariaLabel=on?'Hide layout spots':'Show layout spots'}
  $('#pill').innerHTML=`<button id="pvlabel" aria-label="Previous label" ${cur?'':'disabled'}><svg class="i"><use href="#i-left"/></svg></button><span>Label ${cur+1} of ${LABELS.length}<span class="mm"> · ${z.w} × ${z.h} mm</span></span><button id="nxlabel" aria-label="Next label" ${cur<LABELS.length-1?'':'disabled'}><svg class="i"><use href="#i-right"/></svg></button>`+(LABELS.length>1?`<button id="rmlabel" aria-label="Remove this label" title="Remove this label"><svg class="i"><use href="#i-x"/></svg></button>`:'')+`<button id="addlabel" aria-label="New label" title="New label"><svg class="i"><use href="#i-plus"/></svg></button>`;
  renderTrays();renderNb();renderLabels();placeBar();save();
  document.querySelectorAll('.card').forEach(c=>{const p=$('#grid').list?.[c.dataset.i];if(p)c.classList.toggle('used',S.items.some(i=>i.name===p.n))});
@@ -497,7 +499,7 @@ function render(){
 function labelHTML(st,selId,live){
  const z=size(st),t=tpl(st),filled=new Set(st.items.filter(i=>i.slot!=null).map(i=>i.slot));
  let h=`<svg class="bd" viewBox="0 0 ${z.w} ${z.h}">${BORDERS.find(b=>b.id===st.border).f(z.w,z.h)}</svg>`;
- if(live)t.s.forEach((s,k)=>{if(filled.has(k))return;h+=`<div class="slot" data-k="${k}" style="left:${s[1]*100}%;top:${s[2]*100}%;width:${s[3]*100}%;height:${s[4]*100}%">${s[0]==='p'?'<img src="assets/other/ball.webp" alt="">':'NAME'}</div>`});
+ if(live)t.s.forEach((s,k)=>{if(filled.has(k)||!guidesOn(st)||(st.used||[]).includes(k))return;h+=`<div class="slot" data-k="${k}" style="left:${s[1]*100}%;top:${s[2]*100}%;width:${s[3]*100}%;height:${s[4]*100}%">${s[0]==='p'?'<img src="assets/other/ball.webp" alt="">':'NAME'}</div>`});
  h+=st.items.map(it=>it.kind==='t'
   ?`<div class="st t${it.id===selId?' sel':''}" data-id="${it.id}" style="left:${it.x/z.w*100}%;top:${it.y/z.h*100}%;font-size:calc(var(--u)*${it.fs});--r:${it.r}deg;--f:1">${esc(it.text)}</div>`
   :`<div class="st art${it.id===selId?' sel':''}" data-id="${it.id}" style="left:${it.x/z.w*100}%;top:${it.y/z.h*100}%;width:${it.w/z.w*100}%;--r:${it.r}deg;--f:${it.flip?-1:1}"><img src="${esc(it.src)}" alt="" draggable="false"></div>`).join('');
@@ -512,6 +514,7 @@ function renderLabels(){if(!NARROW.matches&&document.body.dataset.tab!=='labels'
 $('#lpane').addEventListener('click',e=>{const rm=e.target.closest('[data-rm]');if(rm){const k=+rm.dataset.rm;if(k===cur)removeLabel();else{SFX.del();LABELS[cur]=S;LABELS.splice(k,1);if(k<cur)cur--;S=LABELS[cur];render()}return}
  if(e.target.closest('#lnew')){addLabel();return}const t=e.target.closest('.lt');if(t&&+t.dataset.k!==cur){const k=+t.dataset.k;goLabel(k,k>cur?1:-1)}});
 $('#prev').onclick=()=>{if(cur>0)goLabel(cur-1,-1)};
+$('#guides').onclick=()=>{commit();const on=!label.querySelector('.slot');S.guides=on;if(on)S.used=[];sel=null;render();SFX.tap()};
 $('#next').onclick=()=>{if(cur<LABELS.length-1)goLabel(cur+1,1);else addLabel()};
 $('#pill').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.id==='rmlabel')removeLabel();if(b.id==='addlabel')addLabel();if(b.id==='pvlabel')goLabel(cur-1,-1);if(b.id==='nxlabel')goLabel(cur+1,1)});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -530,15 +533,18 @@ $('#sizes').onclick=e=>{if(e.target.closest('#psettings')){openPrinter();return}
   S.items.forEach(i=>{i.x*=n.w/o.w;i.y*=n.h/o.h;const k=Math.min(n.w/o.w,n.h/o.h);if(i.kind==='t')i.fs*=k;else i.w*=k});refit();layout();render();return}const b=e.target.closest('.tile');if(!b||b.dataset.v===S.size)return;SFX.tap();commit();const o=size();S.size=b.dataset.v;const n=size();
  S.items.forEach(i=>{i.x*=n.w/o.w;i.y*=n.h/o.h;const k=Math.min(n.w/o.w,n.h/o.h);if(i.kind==='t')i.fs*=k;else i.w*=k});refit();layout();render()};
 $('#borders').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;SFX.tap();commit();S.border=b.dataset.v;render()};
-$('#tpls').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;SFX.tap();commit();S.tpl=b.dataset.v;S.items.forEach(i=>i.slot=null);
+$('#tpls').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;SFX.tap();commit();S.tpl=b.dataset.v;S.used=[];S.guides=true;S.items.forEach(i=>i.slot=null);
  const pics=S.items.filter(i=>i.kind==='p');S.items=S.items.filter(i=>i.kind==='p');pics.forEach(p=>{const k=freeSlot('p');if(k!=null)fitSlot(p,k)});autoName();render()};
 
 /* slots */
 function slotBox(k){const z=size(),s=tpl().s[k];return{x:s[1]*z.w,y:s[2]*z.h,w:s[3]*z.w,h:s[4]*z.h,kind:s[0]}}
-function freeSlot(kind){const used=new Set(S.items.map(i=>i.slot));return tpl().s.findIndex((s,k)=>s[0]===kind&&!used.has(k))>=0?tpl().s.findIndex((s,k)=>s[0]===kind&&!used.has(k)):null}
-function fitSlot(it,k){const b=slotBox(k);it.slot=k;it.x=b.x+b.w/2;it.y=b.y+b.h/2;it.r=0;if(it.kind==='t'){it.fs=Math.min(b.h*.62,b.w/(Math.max(3,it.text.length)*.68))}else{it.w=Math.min(b.w*.96,b.h*.96*it.ar)}}
+const guidesOn=st=>st.guides!==false;
+function useSlot(k){S.used=S.used||[];if(!S.used.includes(k))S.used.push(k)}
+function freeSlot(kind){if(!guidesOn(S))return null;const used=new Set([...S.items.map(i=>i.slot),...(S.used||[])]);return tpl().s.findIndex((s,k)=>s[0]===kind&&!used.has(k))>=0?tpl().s.findIndex((s,k)=>s[0]===kind&&!used.has(k)):null}
+function fitSlot(it,k){const b=slotBox(k);it.slot=k;useSlot(k);it.x=b.x+b.w/2;it.y=b.y+b.h/2;it.r=0;if(it.kind==='t'){it.fs=Math.min(b.h*.62,b.w/(Math.max(3,it.text.length)*.68))}else{it.w=Math.min(b.w*.96,b.h*.96*it.ar)}}
 function refit(){S.items.forEach(i=>{if(i.slot!=null)fitSlot(i,i.slot)})}
 function autoName(){const k=tpl().s.findIndex(s=>s[0]==='t');if(k<0)return;const first=S.items.find(i=>i.kind==='p'&&!i.up);let t=S.items.find(i=>i.slot===k);
+ if(!t&&(!guidesOn(S)||(S.used||[]).includes(k)))return;
  if(!first){if(t&&t.auto)S.items=S.items.filter(i=>i!==t);return}
  if(!t){t={id:uid++,kind:'t',text:'',r:0,auto:1,name:''};S.items.push(t)}
  if(t.auto){t.text=NICE(first.name).toUpperCase();fitSlot(t,k)}}
@@ -598,7 +604,7 @@ label.addEventListener('pointerdown',e=>{const el=e.target.closest('.st');if(!el
  mv={it,el,x:e.clientX,y:e.clientY,ox:it.x,oy:it.y,moved:false,hist:hist.length};label.setPointerCapture(e.pointerId);
  label.querySelectorAll('.st.sel').forEach(s=>s.classList.remove('sel'));el.classList.add('sel');$('.bar')?.remove();stage.classList.remove('has-sel');SFX.tap()});
 label.addEventListener('pointermove',e=>{if(!mv)return;const z=size(),dx=(e.clientX-mv.x)/U,dy=(e.clientY-mv.y)/U;if(!mv.moved&&Math.hypot(dx,dy)<.6)return;
- if(!mv.moved){mv.moved=true;stage.classList.add('dragging');mv.el.classList.add('drag');trash.classList.add('show');if(mv.it.slot!=null){mv.it.slot=null;if(mv.it.auto)mv.it.auto=0;render();mv.el=label.querySelector(`[data-id="${mv.it.id}"]`);mv.el.classList.add('drag')}}
+ if(!mv.moved){mv.moved=true;stage.classList.add('dragging');mv.el.classList.add('drag');trash.classList.add('show');if(mv.it.slot!=null){useSlot(mv.it.slot);mv.it.slot=null;if(mv.it.auto)mv.it.auto=0;render();mv.el=label.querySelector(`[data-id="${mv.it.id}"]`);mv.el.classList.add('drag')}}
  mv.it.x=mv.ox+dx;mv.it.y=mv.oy+dy;mv.el.style.left=mv.it.x/z.w*100+'%';mv.el.style.top=mv.it.y/z.h*100+'%';
  const t=trash.getBoundingClientRect();trash.classList.toggle('hot',e.clientX>t.left-20&&e.clientX<t.right+20&&e.clientY>t.top-20&&e.clientY<t.bottom+20);
  const nb=hitNb(e.clientX,e.clientY);hotNb(nb);mv.nb=nb;
@@ -619,7 +625,7 @@ label.addEventListener('dblclick',e=>{const el=e.target.closest('.st.t');if(el)e
 
 function delItem(id){const el=label.querySelector(`[data-id="${id}"]`);SFX.del();if(el){el.classList.add('out');const r=el.getBoundingClientRect();sparkle(r.left+r.width/2,r.top+r.height/2)}
  setTimeout(()=>{if(!hist.length||hist[hist.length-1]!==JSON.stringify(S))commit();S.items=S.items.filter(i=>i.id!==id);sel=null;autoName();render()},300)}
-function scaleSel(k,c=true){const it=S.items.find(i=>i.id===sel);if(!it)return;if(c)commit();it.slot=null;if(it.kind==='t')it.fs=Math.max(1.5,Math.min(30,it.fs*k));else it.w=Math.max(4,Math.min(120,it.w*k));it.auto=0;render()}
+function scaleSel(k,c=true){const it=S.items.find(i=>i.id===sel);if(!it)return;if(c)commit();if(it.slot!=null)useSlot(it.slot);it.slot=null;if(it.kind==='t')it.fs=Math.max(1.5,Math.min(30,it.fs*k));else it.w=Math.max(4,Math.min(120,it.w*k));it.auto=0;render()}
 
 /* floating toolbar */
 function placeBar(){$('.bar')?.remove();stage.classList.remove('has-sel');if(sel==null||mv)return;const el=label.querySelector(`[data-id="${sel}"]`);if(!el)return;const it=S.items.find(i=>i.id===sel);
