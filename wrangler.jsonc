@@ -1,0 +1,13 @@
+{
+  // Static site for Lucas's Label Maker. Cloudflare Workers Builds runs `npx wrangler deploy`
+  // on every push to main; set Build watch paths to `www/*` so only site changes redeploy.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pokedex-lucas",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./www"
+  },
+  "routes": [
+    { "pattern": "lucas.aloecraft.org", "custom_domain": true }
+  ]
+}
